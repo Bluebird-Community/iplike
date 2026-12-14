@@ -50,21 +50,22 @@ jobs:
         with:
           name: iplike-pgsql-${{ matrix.pg_version }}-rpm
           path: rpm/artifacts/*
-      - name: Publish Debian packages to Cloudsmith
-        # Only publish release artifacts on pushing a Git tag with a version number starting with v*
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: |
-          export CLOUDSMITH_API_KEY=${{ secrets.CLOUDSMITH_API_KEY }}
-          for deb in $(find ./debian/artifacts/iplike-pgsql${{ matrix.pg_version }}_*.deb); do
-            cloudsmith push deb bluebird/common/any-distro/any-version ${deb};
-          done;
-      - name: Publish RPM packages to Cloudsmith
-        # Only publish release artifacts on pushing a Git tag with a version number starting with v*
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: bash
-        run: |
-          export CLOUDSMITH_API_KEY=${{ secrets.CLOUDSMITH_API_KEY }}
-          for rpm in $(find ./rpm/artifacts -iname "iplike-pgsql${{ matrix.pg_version }}*.rpm"); do
-            cloudsmith push rpm bluebird/common/any-distro/any-version ${rpm};
-          done;
+
+  create-github-release:
+    needs:
+      - build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53  # v6.0.0
+        with:
+          pattern: iplike-pgsql-*
+          merge-multiple: true
+      - name: Release ${{ github.ref_name }}
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
+        with:
+          files: |
+            iplike-pgsql*_*.deb
+            rpmbuild/**/iplike-pgsql*.rpm
